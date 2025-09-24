@@ -28,6 +28,7 @@ function App() {
   const [aiDetection, setAiDetection] = useState(null);
   const [plagiarism, setPlagiarism] = useState(null);
   const [analytics, setAnalytics] = useState(null);
+  const [acknowledged, setAcknowledged] = useState(false); // ✅ FERPA checkbox state
 
   const apiUrl = process.env.REACT_APP_API_URL;
 
@@ -117,7 +118,23 @@ function App() {
         <Typography>Upload Student Answers (multiple allowed):</Typography>
         <input type="file" multiple onChange={(e) => setAnswer(e.target.files)} required />
         <br /><br />
-        <Button variant="contained" type="submit">Grade</Button>
+
+        {/* ✅ FERPA Acknowledgment */}
+        <Box style={{ marginTop: 10, marginBottom: 10 }}>
+          <label>
+            <input
+              type="checkbox"
+              checked={acknowledged}
+              onChange={(e) => setAcknowledged(e.target.checked)}
+            />
+            &nbsp; I acknowledge this system is for <b>testing purposes only</b> and no real student
+            data should be uploaded (FERPA compliance).
+          </label>
+        </Box>
+
+        <Button variant="contained" type="submit" disabled={!acknowledged}>
+          Grade
+        </Button>
       </form>
 
       {/* Grading Results */}
@@ -230,7 +247,7 @@ function App() {
           <ResponsiveContainer width="100%" height={300}>
             <BarChart
               data={Object.entries(analytics.gradeDistribution)
-                .filter(([_, v]) => v > 0) // ✅ only show non-zero grades
+                .filter(([_, v]) => v > 0)
                 .map(([k, v]) => ({ grade: k, count: v }))}
             >
               <CartesianGrid strokeDasharray="3 3" />
@@ -238,7 +255,7 @@ function App() {
               <YAxis allowDecimals={false} />
               <Tooltip />
               <Bar dataKey="count" fill="#1976d2">
-                <LabelList dataKey="count" position="top" /> {/* ✅ labels */}
+                <LabelList dataKey="count" position="top" />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
