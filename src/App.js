@@ -1,46 +1,258 @@
 import React, { useState } from "react";
 import axios from "axios";
+import {
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
+  Typography,
+  CircularProgress,
+  Box,
+  Button
+} from "@mui/material";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  LabelList
+} from "recharts";
 
 function App() {
   const [rubric, setRubric] = useState(null);
   const [answer, setAnswer] = useState(null);
-  const [result, setResult] = useState("");
+  const [result, setResult] = useState(null);
+  const [aiDetection, setAiDetection] = useState(null);
+  const [plagiarism, setPlagiarism] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
 
-  const handleSubmit = async (e) => { 
+  const apiUrl = process.env.REACT_APP_API_URL;
+
+  // Grading (multiple answers)
+  const handleGrade = async (e) => {
     e.preventDefault();
     const formData = new FormData();
     formData.append("rubric", rubric);
-    formData.append("answer", answer);
-
+    for (let i = 0; i < answer.length; i++) {
+      formData.append("answers", answer[i]);
+    }
     try {
-      const res = await axios.post(
-        `${process.env.REACT_APP_API_URL}/grade`,
-        formData,
-        {
-          headers: { "Content-Type": "multipart/form-data" }
-        }
-      );
-      setResult(res.data.result);
+      const res = await axios.post(`${apiUrl}/grade`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setResult(res.data.results);
     } catch (error) {
       console.error("Error grading:", error);
-      setResult("Error: Could not connect to backend");
+      setResult([{ student: "Error", result: "Could not connect to backend" }]);
+    }
+  };
+
+  // AI Content Detection
+  const handleAiDetection = async () => {
+    if (!answer || answer.length === 0) {
+      setAiDetection([{ studentFile: "N/A", detection: "Please upload files first" }]);
+      return;
+    }
+    const formData = new FormData();
+    for (let i = 0; i < answer.length; i++) {
+      formData.append("answers", answer[i]);
+    }
+    try {
+      const res = await axios.post(`${apiUrl}/detect-ai`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setAiDetection(res.data.results);
+    } catch (error) {
+      console.error("Error AI detection:", error);
+      setAiDetection([{ studentFile: "Error", detection: "Could not connect to backend" }]);
+    }
+  };
+
+  // Plagiarism Check
+  const handlePlagiarism = async () => {
+    if (!answer || answer.length === 0) {
+      setPlagiarism([{ studentFile: "N/A", plagiarism: "Please upload files first" }]);
+      return;
+    }
+    const formData = new FormData();
+    for (let i = 0; i < answer.length; i++) {
+      formData.append("answers", answer[i]);
+    }
+    try {
+      const res = await axios.post(`${apiUrl}/plagiarism-check`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setPlagiarism(res.data.results);
+    } catch (error) {
+      console.error("Error plagiarism check:", error);
+      setPlagiarism([{ studentFile: "Error", plagiarism: "Could not connect to backend" }]);
+    }
+  };
+
+  // Analytics
+  const handleAnalytics = async () => {
+    try {
+      const res = await axios.get(`${apiUrl}/analytics`);
+      setAnalytics(res.data);
+    } catch (error) {
+      console.error("Error analytics:", error);
+      setAnalytics({ error: "Could not connect to backend" });
     }
   };
 
   return (
     <div style={{ padding: 20 }}>
-      <h1>AI Grader</h1>
-      <form onSubmit={handleSubmit}>
-        <label>Upload Rubric:</label><br />
-        <input type="file" onChange={(e) => setRubric(e.target.files[0])} required /><br /><br />
+      <Typography variant="h4" gutterBottom>
+        AI Grader
+      </Typography>
 
-        <label>Upload Student Answer:</label><br />
-        <input type="file" onChange={(e) => setAnswer(e.target.files[0])} required /><br /><br />
-
-        <button type="submit">Grade</button>
+      {/* Upload Form */}
+      <form onSubmit={handleGrade}>
+        <Typography>Upload Rubric:</Typography>
+        <input type="file" onChange={(e) => setRubric(e.target.files[0])} required />
+        <br /><br />
+        <Typography>Upload Student Answers (multiple allowed):</Typography>
+        <input type="file" multiple onChange={(e) => setAnswer(e.target.files)} required />
+        <br /><br />
+        <Button variant="contained" type="submit">Grade</Button>
       </form>
-      <h3>Result:</h3>
-      <pre>{result}</pre>
+
+      {/* Grading Results */}
+      {result && (
+        <>
+          <Typography variant="h5" style={{ marginTop: 20 }}>Grading Results</Typography>
+          {result.map((r, i) => (
+            <Accordion key={i}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                <Typography><b>{r.student}</b> — {r.result.match(/\*\*Score.*?\*\*/)?.[0]}</Typography>
+              </AccordionSummary>
+              <AccordionDetails>
+                <Typography style={{ whiteSpace: "pre-wrap" }}>
+                  {r.result.replace(/\*\*/g, "")}
+                </Typography>
+              </AccordionDetails>
+            </Accordion>
+          ))}
+        </>
+      )}
+
+      <hr />
+
+      <Typography variant="h5">Additional Features</Typography>
+
+      {/* AI Detection */}
+      <Button variant="outlined" onClick={handleAiDetection} disabled={!answer} style={{ marginTop: 10 }}>
+        AI Content Detection
+      </Button>
+      {aiDetection && (
+        <table style={{ width: "100%", marginTop: 10, borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Likelihood</th>
+            </tr>
+          </thead>
+          <tbody>
+            {aiDetection.map((r, i) => {
+              const percent = parseInt(r.detection.match(/\d+/)?.[0] || "0", 10);
+              let color = "green";
+              if (percent > 50) color = "orange";
+              if (percent > 70) color = "red";
+              return (
+                <tr key={i}>
+                  <td>{r.studentFile}</td>
+                  <td style={{ color }}>{r.detection}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+
+      {/* Plagiarism */}
+      <Button variant="outlined" onClick={handlePlagiarism} disabled={!answer} style={{ marginTop: 10 }}>
+        Plagiarism Check
+      </Button>
+      {plagiarism && plagiarism.map((r, i) => {
+        let parsed = {};
+        try {
+          parsed = JSON.parse(r.plagiarism.replace(/```json|```/g, ""));
+        } catch {
+          parsed = { plagiarismLikelihood: "-", notes: r.plagiarism };
+        }
+        return (
+          <Accordion key={i} style={{ marginTop: 10 }}>
+            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+              <Typography><b>{r.studentFile}</b> — {parsed.plagiarismLikelihood}% likelihood</Typography>
+            </AccordionSummary>
+            <AccordionDetails>
+              <Typography>{parsed.notes}</Typography>
+            </AccordionDetails>
+          </Accordion>
+        );
+      })}
+
+      {/* Analytics */}
+      <Button variant="outlined" onClick={handleAnalytics} style={{ marginTop: 20 }}>
+        View Analytics
+      </Button>
+      {analytics && !analytics.error && (
+        <div style={{ marginTop: 20 }}>
+          <Typography variant="h5">Analytics</Typography>
+
+          {/* Avg Score Circular Progress */}
+          <Box display="flex" alignItems="center" gap={2} marginBottom={2}>
+            <CircularProgress
+              variant="determinate"
+              value={(analytics.averageScore / 30) * 100}
+              size={80}
+              thickness={6}
+            />
+            <Typography variant="h6">
+              Avg Score: {analytics.averageScore}/30
+            </Typography>
+          </Box>
+
+          <Typography><b>Summary:</b> {analytics.summary}</Typography>
+          <Typography><b>Common Weak Areas:</b></Typography>
+          <ul>
+            {analytics.commonWeakAreas.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+
+          {/* ✅ Bar chart only for non-zero grades + labels */}
+          <Typography variant="subtitle1" style={{ marginTop: 10 }}>
+            Grade Distribution (Total Students:{" "}
+            {Object.values(analytics.gradeDistribution).reduce((a, b) => a + b, 0)})
+          </Typography>
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart
+              data={Object.entries(analytics.gradeDistribution)
+                .filter(([_, v]) => v > 0) // ✅ only show non-zero grades
+                .map(([k, v]) => ({ grade: k, count: v }))}
+            >
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="grade" />
+              <YAxis allowDecimals={false} />
+              <Tooltip />
+              <Bar dataKey="count" fill="#1976d2">
+                <LabelList dataKey="count" position="top" /> {/* ✅ labels */}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+      {analytics && analytics.error && (
+        <Typography color="error">{analytics.error}</Typography>
+      )}
+
+      <hr />
+      <Typography variant="h5">Canvas Integration (Coming Soon)</Typography>
+      <Button disabled>Connect to Canvas</Button>
+      <Button disabled>Fetch Submissions</Button>
+      <Button disabled>Push Grades</Button>
     </div>
   );
 }
