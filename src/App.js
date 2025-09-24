@@ -28,11 +28,18 @@ function App() {
   const [aiDetection, setAiDetection] = useState(null);
   const [plagiarism, setPlagiarism] = useState(null);
   const [analytics, setAnalytics] = useState(null);
-  const [acknowledged, setAcknowledged] = useState(false); // ✅ FERPA checkbox state
+  const [acknowledged, setAcknowledged] = useState(false);
+
+  // ✅ Feedback state
+  const [feedbackName, setFeedbackName] = useState("");
+  const [feedbackEmail, setFeedbackEmail] = useState("");
+  const [feedbackRole, setFeedbackRole] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [feedbackMessage, setFeedbackMessage] = useState("");
 
   const apiUrl = process.env.REACT_APP_API_URL;
 
-  // Grading (multiple answers)
+  // Grading
   const handleGrade = async (e) => {
     e.preventDefault();
     const formData = new FormData();
@@ -51,7 +58,7 @@ function App() {
     }
   };
 
-  // AI Content Detection
+  // AI Detection
   const handleAiDetection = async () => {
     if (!answer || answer.length === 0) {
       setAiDetection([{ studentFile: "N/A", detection: "Please upload files first" }]);
@@ -72,7 +79,7 @@ function App() {
     }
   };
 
-  // Plagiarism Check
+  // Plagiarism
   const handlePlagiarism = async () => {
     if (!answer || answer.length === 0) {
       setPlagiarism([{ studentFile: "N/A", plagiarism: "Please upload files first" }]);
@@ -104,6 +111,27 @@ function App() {
     }
   };
 
+  // ✅ Feedback submission
+  const handleFeedbackSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await axios.post(`${apiUrl}/feedback`, {
+        name: feedbackName,
+        email: feedbackEmail,
+        role: feedbackRole,
+        message: feedback,
+      });
+      setFeedbackMessage("✅ Thank you for your feedback!");
+      setFeedbackName("");
+      setFeedbackEmail("");
+      setFeedbackRole("");
+      setFeedback("");
+    } catch (error) {
+      console.error("Error submitting feedback:", error);
+      setFeedbackMessage("❌ Failed to submit feedback. Try again.");
+    }
+  };
+
   return (
     <div style={{ padding: 20 }}>
       <Typography variant="h4" gutterBottom>
@@ -119,7 +147,7 @@ function App() {
         <input type="file" multiple onChange={(e) => setAnswer(e.target.files)} required />
         <br /><br />
 
-        {/* ✅ FERPA Acknowledgment */}
+        {/* FERPA */}
         <Box style={{ marginTop: 10, marginBottom: 10 }}>
           <label>
             <input
@@ -137,7 +165,7 @@ function App() {
         </Button>
       </form>
 
-      {/* Grading Results */}
+      {/* Results */}
       {result && (
         <>
           <Typography variant="h5" style={{ marginTop: 20 }}>Grading Results</Typography>
@@ -159,7 +187,6 @@ function App() {
       <hr />
 
       <Typography variant="h5">Additional Features</Typography>
-
       {/* AI Detection */}
       <Button variant="outlined" onClick={handleAiDetection} disabled={!answer} style={{ marginTop: 10 }}>
         AI Content Detection
@@ -219,8 +246,6 @@ function App() {
       {analytics && !analytics.error && (
         <div style={{ marginTop: 20 }}>
           <Typography variant="h5">Analytics</Typography>
-
-          {/* Avg Score Circular Progress */}
           <Box display="flex" alignItems="center" gap={2} marginBottom={2}>
             <CircularProgress
               variant="determinate"
@@ -232,14 +257,11 @@ function App() {
               Avg Score: {analytics.averageScore}/30
             </Typography>
           </Box>
-
           <Typography><b>Summary:</b> {analytics.summary}</Typography>
           <Typography><b>Common Weak Areas:</b></Typography>
           <ul>
             {analytics.commonWeakAreas.map((w, i) => <li key={i}>{w}</li>)}
           </ul>
-
-          {/* ✅ Bar chart only for non-zero grades + labels */}
           <Typography variant="subtitle1" style={{ marginTop: 10 }}>
             Grade Distribution (Total Students:{" "}
             {Object.values(analytics.gradeDistribution).reduce((a, b) => a + b, 0)})
@@ -261,6 +283,7 @@ function App() {
           </ResponsiveContainer>
         </div>
       )}
+
       {analytics && analytics.error && (
         <Typography color="error">{analytics.error}</Typography>
       )}
@@ -270,6 +293,50 @@ function App() {
       <Button disabled>Connect to Canvas</Button>
       <Button disabled>Fetch Submissions</Button>
       <Button disabled>Push Grades</Button>
+
+      {/* ✅ Feedback Form */}
+      <hr />
+      <Typography variant="h5" style={{ marginTop: 20 }}>Feedback</Typography>
+      <form onSubmit={handleFeedbackSubmit}>
+        <input
+          type="text"
+          placeholder="Your name (optional)"
+          value={feedbackName}
+          onChange={(e) => setFeedbackName(e.target.value)}
+          style={{ width: "100%", marginTop: "10px", padding: "8px" }}
+        />
+        <br />
+        <input
+          type="email"
+          placeholder="Your email (optional)"
+          value={feedbackEmail}
+          onChange={(e) => setFeedbackEmail(e.target.value)}
+          style={{ width: "100%", marginTop: "10px", padding: "8px" }}
+        />
+        <br />
+        <input
+          type="text"
+          placeholder="Your role (Faculty / Student / Other)"
+          value={feedbackRole}
+          onChange={(e) => setFeedbackRole(e.target.value)}
+          style={{ width: "100%", marginTop: "10px", padding: "8px" }}
+        />
+        <br />
+        <textarea
+          value={feedback}
+          onChange={(e) => setFeedback(e.target.value)}
+          placeholder="Share your thoughts about the AI Grader..."
+          style={{ width: "100%", height: "100px", marginTop: "10px", padding: "10px" }}
+          required
+        />
+        <br />
+        <Button type="submit" variant="contained" style={{ marginTop: 10 }}>
+          Submit Feedback
+        </Button>
+      </form>
+      {feedbackMessage && (
+        <Typography style={{ marginTop: 10 }}>{feedbackMessage}</Typography>
+      )}
     </div>
   );
 }
